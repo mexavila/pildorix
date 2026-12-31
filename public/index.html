@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pildorix — Puzle de pastillas y gérmenes</title>
+  <meta name="description" content="Pildorix: un puzle original de pastillas y gérmenes. Un jugador, batalla local 2P y online." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💊</text></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="bg-aurora" aria-hidden="true"></div>
+
+  <!-- ============ MENÚ PRINCIPAL ============ -->
+  <main id="screen-menu" class="screen active">
+    <header class="brand">
+      <div class="logo" aria-hidden="true">
+        <span class="pill-logo p-red"></span><span class="pill-logo p-yellow"></span><span class="pill-logo p-blue"></span>
+      </div>
+      <h1>Pildorix</h1>
+      <p class="tagline">Alinea cuatro. Elimina los gérmenes. Encadena cadenas.</p>
+    </header>
+
+    <section class="mode-grid">
+      <button class="card" data-action="solo">
+        <span class="card-icon">💊</span>
+        <span class="card-title">Un jugador</span>
+        <span class="card-desc">Limpia la botella nivel a nivel. 21 niveles, de 4 a 84 gérmenes.</span>
+      </button>
+      <button class="card" data-action="local">
+        <span class="card-icon">⚔️</span>
+        <span class="card-title">2 jugadores</span>
+        <span class="card-desc">Duelo en el mismo teclado. Mejor de 3 rondas.</span>
+      </button>
+      <button class="card" data-action="online">
+        <span class="card-icon">🌐</span>
+        <span class="card-title">Online</span>
+        <span class="card-desc">Crea una sala o únete con un código y compite en tiempo real.</span>
+      </button>
+    </section>
+
+    <section class="settings panel">
+      <label class="field">
+        <span>Nivel inicial</span>
+        <div class="range-row">
+          <input id="level" type="range" min="0" max="20" value="0" />
+          <output id="level-out">1</output>
+        </div>
+      </label>
+      <label class="field">
+        <span>Velocidad</span>
+        <div class="seg" role="radiogroup" id="speed-seg">
+          <button data-speed="low">Lenta</button>
+          <button data-speed="med" class="on">Normal</button>
+          <button data-speed="high">Rápida</button>
+        </div>
+      </label>
+      <label class="field toggle">
+        <span>Música</span>
+        <input id="music" type="checkbox" checked />
+      </label>
+      <label class="field toggle">
+        <span>Efectos</span>
+        <input id="sfx" type="checkbox" checked />
+      </label>
+    </section>
+
+    <section class="controls panel" aria-label="Controles">
+      <div>
+        <h3>Jugador 1</h3>
+        <p><kbd>←</kbd><kbd>→</kbd> mover · <kbd>↓</kbd> bajar · <kbd>X</kbd>/<kbd>↑</kbd> girar · <kbd>Z</kbd> girar atrás · <kbd>Espacio</kbd> caer</p>
+      </div>
+      <div>
+        <h3>Jugador 2 <span class="muted">(2 jugadores)</span></h3>
+        <p><kbd>A</kbd><kbd>D</kbd> mover · <kbd>S</kbd> bajar · <kbd>E</kbd> girar · <kbd>Q</kbd> girar atrás · <kbd>F</kbd> caer</p>
+      </div>
+      <div>
+        <h3>Generales</h3>
+        <p><kbd>P</kbd> pausa · <kbd>M</kbd> silenciar música · <kbd>Esc</kbd> menú</p>
+      </div>
+    </section>
+    <footer class="foot">Pildorix es un juego original. Hecho con HTML, CSS y JavaScript puro.</footer>
+  </main>
+
+  <!-- ============ ONLINE ============ -->
+  <main id="screen-online" class="screen">
+    <div class="panel narrow">
+      <h2>Multijugador online</h2>
+      <label class="field">
+        <span>Tu nombre</span>
+        <input id="player-name" maxlength="16" placeholder="Jugador" />
+      </label>
+
+      <div class="online-split">
+        <div class="box">
+          <h3>Crear sala</h3>
+          <p class="muted">Obtendrás un código para compartir.</p>
+          <label class="field">
+            <span>Rondas</span>
+            <select id="rounds">
+              <option value="1">Una ronda</option>
+              <option value="2" selected>Mejor de 3</option>
+              <option value="3">Mejor de 5</option>
+            </select>
+          </label>
+          <button class="btn primary" id="btn-create">Crear sala</button>
+        </div>
+        <div class="box">
+          <h3>Unirse</h3>
+          <p class="muted">Escribe el código de 4 letras.</p>
+          <input id="room-code" maxlength="4" class="code-input" placeholder="ABCD" autocomplete="off" />
+          <button class="btn" id="btn-join">Unirme</button>
+        </div>
+      </div>
+
+      <p id="online-status" class="status" role="status"></p>
+      <button class="btn ghost" data-action="back">← Volver</button>
+    </div>
+  </main>
+
+  <!-- ============ JUEGO ============ -->
+  <main id="screen-game" class="screen">
+    <header class="hud-top">
+      <button class="btn ghost small" id="btn-pause" title="Pausa (P)">⏸ Pausa</button>
+      <div class="title-mini" id="mode-title">Un jugador</div>
+      <button class="btn ghost small" id="btn-menu" title="Volver al menú (Esc)">✕ Salir</button>
+    </header>
+
+    <section class="arena" id="arena">
+      <div class="player-panel" id="panel-p1">
+        <div class="pname" id="name-p1">Tú</div>
+        <div class="stat"><span>Puntos</span><strong id="score-p1">0</strong></div>
+        <div class="stat"><span>Gérmenes</span><strong id="virus-p1">0</strong></div>
+        <div class="stat"><span>Nivel</span><strong id="level-p1">1</strong></div>
+        <div class="stat"><span>Cadena</span><strong id="chain-p1">0</strong></div>
+        <div class="next"><span>Siguiente</span><canvas id="next-p1" width="96" height="96"></canvas></div>
+      </div>
+
+      <div class="boards">
+        <div class="board-wrap" id="wrap-p1">
+          <canvas id="board-p1"></canvas>
+          <div class="board-banner" id="banner-p1"></div>
+        </div>
+        <div class="board-wrap small hidden" id="wrap-p2">
+          <canvas id="board-p2"></canvas>
+          <div class="board-banner" id="banner-p2"></div>
+        </div>
+      </div>
+
+      <div class="player-panel hidden" id="panel-p2">
+        <div class="pname" id="name-p2">Rival</div>
+        <div class="stat"><span>Puntos</span><strong id="score-p2">0</strong></div>
+        <div class="stat"><span>Gérmenes</span><strong id="virus-p2">0</strong></div>
+        <div class="stat"><span>Nivel</span><strong id="level-p2">1</strong></div>
+        <div class="stat"><span>Cadena</span><strong id="chain-p2">0</strong></div>
+        <div class="next"><span>Siguiente</span><canvas id="next-p2" width="96" height="96"></canvas></div>
+      </div>
+    </section>
+
+    <div class="rounds-bar hidden" id="rounds-bar">
+      <span id="rounds-p1">0</span>
+      <span class="rounds-label">Rondas</span>
+      <span id="rounds-p2">0</span>
+    </div>
+
+    <!-- overlay: cuenta atrás, pausa, resultados -->
+    <div class="overlay hidden" id="overlay">
+      <div class="overlay-card" id="overlay-card">
+        <h2 id="overlay-title">Listo</h2>
+        <p id="overlay-text"></p>
+        <div class="overlay-actions" id="overlay-actions"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

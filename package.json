@@ -1,0 +1,16 @@
+{
+  "name": "pildorix",
+  "version": "1.0.0",
+  "description": "Pildorix: juego de puzles de pastillas y gérmenes, original, para navegador. 1 jugador, batalla local 2P y online.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "test": "node --test tests/session.test.mjs tests/protocol.test.mjs",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
