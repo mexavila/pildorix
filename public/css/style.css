@@ -386,14 +386,206 @@ kbd {
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- touch controls ---------- */
+.touch-only { display: none; }
+.tchip {
+  display: inline-block;
+  min-width: 24px;
+  padding: 3px 8px;
+  margin: 0 2px;
+  text-align: center;
+  font: 700 13px var(--font);
+  color: var(--ink);
+  background: linear-gradient(#20264a, #171c38);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-bottom-width: 3px;
+  border-radius: 8px;
+}
+
+.touch-deck {
+  display: none;
+  gap: 10px;
+  margin-top: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-pad {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.touch-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 8px 4px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.14);
+  border-bottom: 4px solid rgba(0,0,0,0.35);
+  background: linear-gradient(180deg, #252c58, #161b38);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform .06s ease, background .12s ease, border-color .12s ease;
+}
+.touch-btn:active, .touch-btn.pressed {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+  border-color: rgba(46,230,166,0.7);
+  background: linear-gradient(180deg, #3a2f9c, #221a6e);
+}
+.touch-btn.drop {
+  background: linear-gradient(180deg, #4b3bd6, #2b2196);
+  border-color: rgba(124,92,255,0.7);
+}
+.touch-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.tb-ico { font-size: 22px; line-height: 1; }
+.tb-lbl { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+
+/* touch-capable device: show the on-screen pad while playing */
+body.touch-mode .touch-only { display: block; }
+body.touch-mode #screen-game.active { display: flex; flex-direction: column; }
+body.touch-mode .touch-deck { display: flex; }
+body.touch-mode .touch-pad.hidden { display: none; }
+body.touch-mode .arena { order: 1; }
+body.touch-mode .touch-deck { order: 2; }
+body.touch-mode .rounds-bar { order: 0; }
+body.touch-mode .rounds-bar.hidden { display: none; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .mode-grid { grid-template-columns: 1fr; }
   .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { grid-template-columns: 1fr; }
-  .arena { grid-template-columns: 1fr; }
+  .arena, .arena:has(#panel-p2:not(.hidden)) { grid-template-columns: 1fr; }
   .player-panel { max-width: 420px; }
   .online-split { grid-template-columns: 1fr; }
+
+  /* the whole game must fit on screen: compact HUD/panel and the pad at the bottom */
+  body.touch-mode #screen-game.active {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  body.touch-mode .hud-top { margin-bottom: 6px; }
+  body.touch-mode .arena {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  body.touch-mode.duo .arena {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 8px;
+  }
+  body.touch-mode.duo .boards { grid-column: 1 / -1; }
+  body.touch-mode .player-panel {
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    width: 100%;
+    max-width: none;
+    padding: 8px 12px;
+    border-radius: 14px;
+  }
+  body.touch-mode.duo .player-panel { width: 100%; padding: 6px 8px; gap: 2px 8px; }
+  body.touch-mode .pname { font-size: 13px; }
+  body.touch-mode .stat { border: 0; padding: 0; gap: 4px; }
+  body.touch-mode .stat span { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+  body.touch-mode .stat strong { font-size: 15px; }
+  body.touch-mode .next { flex-direction: row; align-items: center; gap: 6px; margin-left: auto; }
+  body.touch-mode.duo .next { margin-left: 0; }
+  body.touch-mode .next span { font-size: 9px; align-self: center; }
+  body.touch-mode .next canvas { width: 40px !important; height: 40px !important; }
+  body.touch-mode .boards { gap: 8px; }
+  body.touch-mode .board-wrap { padding: 6px; }
+  body.touch-mode .board-banner { font-size: 18px; }
+  body.touch-mode .touch-deck { flex: 0 0 auto; margin-top: 6px; }
+  body.touch-mode .rounds-bar { margin: 0 auto 4px; font-size: 20px; }
+}
+
+/* phone turned sideways: HUD + board + pad in one column, panels on the sides */
+@media (max-width: 1000px) and (orientation: landscape) {
+  body.touch-mode #screen-game.active { padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  body.touch-mode .hud-top { margin-bottom: 4px; }
+  body.touch-mode .hud-top .btn { padding: 5px 10px; font-size: 12px; }
+  body.touch-mode .arena {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
+    justify-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  body.touch-mode .player-panel {
+    flex: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 150px;
+    max-width: 150px;
+    padding: 6px 8px;
+    gap: 3px;
+  }
+  body.touch-mode #panel-p1 { grid-column: 1; grid-row: 1; }
+  body.touch-mode #panel-p2 { grid-column: 4; grid-row: 1; }
+  body.touch-mode .boards { grid-column: 2 / 4; grid-row: 1; }
+  body.touch-mode .stat strong { font-size: 13px; }
+  body.touch-mode .next { flex-direction: row; margin-left: 0; }
+  body.touch-mode .next canvas { width: 32px !important; height: 32px !important; }
+  body.touch-mode .touch-deck { margin-top: 4px; gap: 8px; }
+  body.touch-mode .touch-btn { min-height: 42px; padding: 2px 4px; border-radius: 12px; }
+  body.touch-mode .tb-ico { font-size: 17px; }
+  body.touch-mode .tb-lbl { display: none; }
+  body.touch-mode .rounds-bar { margin: 0 auto 2px; font-size: 16px; }
+  body.touch-mode.duo .arena {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-content: center;
+  }
+  body.touch-mode.duo .boards { grid-column: 2 / 4; grid-row: 1; }
+  body.touch-mode.duo .player-panel { width: 150px; }
+}
+
+@media (max-width: 620px) {
+  .screen { padding: 16px 12px 28px; }
+  .hud-top { margin-bottom: 10px; }
+  .player-panel { padding: 12px; gap: 8px; }
+  .stat strong { font-size: 18px; }
+  .next canvas { width: 64px; height: 64px; }
+  .boards { gap: 10px; }
+  .board-wrap { padding: 8px; border-radius: 16px; }
+  .room-code { font-size: 34px; }
+}
+
+@media (max-height: 520px) {
+  .touch-btn { min-height: 46px; padding: 4px; }
+  .tb-ico { font-size: 18px; }
+  .tb-lbl { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

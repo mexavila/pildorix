@@ -32,6 +32,19 @@ Abre <http://localhost:3000>. No hace falta `npm install`: el servidor y la apli
 | Música | `M` silencia/activa | `M` silencia/activa |
 | Volver al menú | `Esc` | `Esc` |
 
+### Controles táctiles (móviles y tablets)
+En dispositivos táctiles aparece un mando en pantalla bajo la botella (en el duelo local hay dos mandos, uno para cada jugador):
+
+| Acción | Botón | Gesto sobre la botella |
+| --- | --- | --- |
+| Mover | `◀` / `▶` (mantén pulsado para repetir) | Desliza ← / → |
+| Bajar | `▼` | Desliza ↓ despacio |
+| Girar horario | `↻` | Toca la botella |
+| Girar antihorario | `↺` | — |
+| Caída rápida | `⏬` | Desliza ↓ rápido |
+
+El tablero se adapta al tamaño de la pantalla para que HUD, botella y mando quepan a la vez, tanto en vertical como en horizontal.
+
 La música y los efectos se sintetizan con Web Audio. El navegador puede requerir una interacción con la página antes de habilitar audio.
 
 ## Pruebas
@@ -52,6 +65,7 @@ GitHub Actions ejecuta `npm test` con Node.js 18, 20 y 22 al hacer push o abrir 
 │   ├── css/style.css              # estilos adaptables
 │   └── js/
 │       ├── app.js                 # interfaz, controles y bucle del juego
+│       ├── gestures.js            # reconocedor de gestos táctiles (tocar, deslizar)
 │       ├── audio.js               # música y efectos sintetizados
 │       ├── net.js                 # cliente WebSocket
 │       ├── render.js              # dibujo en Canvas

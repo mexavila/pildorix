@@ -8,6 +8,7 @@ import { randomSeed } from './engine/rng.js';
 import { drawBoard, drawNext, setupCanvas } from './render.js';
 import { Audio as SoundBox, trackForLevel } from './audio.js';
 import { Net } from './net.js';
+import { createGestures } from './gestures.js';
 
 const $ = (id) => document.getElementById(id);
 const sound = new SoundBox();
@@ -212,8 +213,59 @@ function sendReady() {
 }
 
 // ------------------------------------------------------------ layout
+// -------- touch detection --------
+const TOUCH_QUERY = '(pointer: coarse)';
+const touchMq = window.matchMedia ? window.matchMedia(TOUCH_QUERY) : null;
+let touchMode = touchMq ? touchMq.matches : false;
+
+function applyTouchMode() {
+  document.body.classList.toggle('touch-mode', touchMode);
+  if (screens.game.classList.contains('active') && game.mode) layout(game.mode !== 'solo');
+}
+
+// The board shrinks to fit the space left by HUD, panels and the touch pad.
+function cellFor(duo) {
+  const base = duo ? CELL.duo : CELL.solo;
+  if (!touchMode) return base;
+  const innerW = window.innerWidth;
+  const innerH = window.innerHeight;
+  const landscape = innerW > innerH;
+  const wrapPad = 12; // .board-wrap padding * 2
+  const gap = 8;
+  const h = (el) =>
+    el && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none'
+      ? el.getBoundingClientRect().height
+      : 0;
+  const cs = getComputedStyle(screens.game);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  // In landscape the player panels sit on the sides, so they cost width, not height.
+  const sidePanels = landscape;
+  const hudH = h(screens.game.querySelector('.hud-top'));
+  const deckH = h($('touch-deck'));
+  const roundsH = h($('rounds-bar'));
+  const panelH = h($('panel-p1'));
+  const gaps = (duo && !sidePanels ? 3 : 2) * gap + 10;
+  const usedH = padY + hudH + deckH + roundsH + (sidePanels ? 0 : panelH * (duo ? 2 : 1)) + gaps;
+  const availH = Math.max(120, innerH - usedH);
+
+  let availW;
+  const sides = duo && sidePanels ? 2 : sidePanels ? 1 : 0;
+  if (sides) {
+    const sideW = 150; // .player-panel width in the landscape touch layout
+    const nGaps = duo ? 3 : 2;
+    availW = (innerW - 20 - sideW * sides - gap * nGaps) / (duo ? 2 : 1) - wrapPad - PAD * 2;
+  } else if (duo) {
+    availW = (innerW - 20 - gap) / 2 - wrapPad - PAD * 2;
+  } else {
+    availW = innerW - 20 - wrapPad - PAD * 2;
+  }
+  const fitW = Math.floor(Math.max(40, availW) / COLS);
+  const fitH = Math.floor(availH / ROWS);
+  return Math.max(10, Math.min(base, fitW, fitH));
+}
+
 function layout(duo) {
-  const cell = duo ? CELL.duo : CELL.solo;
+  const cell = cellFor(duo);
   const W = COLS * cell + PAD * 2;
   const H = ROWS * cell + PAD * 2;
   for (const p of ALL) {
@@ -230,9 +282,10 @@ function enterGame(mode) {
   const duo = mode !== 'solo';
   game.mode = mode;
   game.phase = 'idle';
-  layout(duo);
   $('panel-p2').classList.toggle('hidden', !duo);
   $('wrap-p2').classList.toggle('hidden', !duo);
+  $('touch-p2').classList.toggle('hidden', !duo);
+  document.body.classList.toggle('duo', duo);
   $('btn-pause').classList.toggle('hidden', mode === 'online');
   const title = { solo: 'Un jugador', local: '2 jugadores · mismo teclado', online: 'Online' }[mode];
   $('mode-title').textContent = mode === 'online' ? `Online · Sala ${game.online.code}` : title;
@@ -241,6 +294,8 @@ function enterGame(mode) {
   if (mode === 'local') P1.dom.name.textContent = 'Jugador 1';
   updateRounds();
   show('game');
+  // Layout after the screen is visible: the touch cell size is measured from the DOM.
+  layout(duo);
 }
 
 function updateRounds() {
@@ -584,6 +639,97 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
+// ----------- touch controls
+// On-screen buttons: tap once for rotate/drop, hold to repeat moves (DAS/ARR).
+function bindTouchPads() {
+  document.querySelectorAll('.touch-pad').forEach((pad) => {
+    const p = pad.id === 'touch-p2' ? P2 : P1;
+    pad.querySelectorAll('.touch-btn').forEach((btn) => {
+      const act = btn.dataset.act;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          pad.setPointerCapture(e.pointerId);
+        } catch {
+          // pointer capture is optional
+        }
+        btn.classList.add('pressed');
+        sound.unlock();
+        pressAction(p, act);
+      });
+      const release = () => {
+        btn.classList.remove('pressed');
+        if (act === 'left' || act === 'right' || act === 'down') {
+          p.held[act] = false;
+          p.rep[act] = 0;
+        }
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+  });
+}
+
+// Swipe/tap gestures directly on the bottle.
+function bindBoardGestures() {
+  for (const p of ALL) {
+    const canvas = p.dom.canvas;
+    const g = createGestures({ step: () => Math.max(12, p.dom.cell || CELL.solo) });
+    const run = (actions) => {
+      if (!actions.length) return;
+      sound.unlock();
+      for (const act of actions) {
+        if (act === 'rotate') pressAction(p, 'cw');
+        else pressAction(p, act);
+      }
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // pointer capture is optional
+      }
+      g.down(e.clientX, e.clientY, e.timeStamp);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!g.active) return;
+      e.preventDefault();
+      run(g.move(e.clientX, e.clientY, e.timeStamp));
+    });
+    const finish = (e) => {
+      if (!g.active) return;
+      run(g.up(e.clientX, e.clientY, e.timeStamp));
+    };
+    canvas.addEventListener('pointerup', finish);
+    canvas.addEventListener('pointercancel', () => g.cancel());
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}
+
+// Media query changes (rotating a tablet, DevTools device toggle).
+if (touchMq) {
+  const onChange = (e) => {
+    touchMode = e.matches;
+    applyTouchMode();
+  };
+  if (touchMq.addEventListener) touchMq.addEventListener('change', onChange);
+  else if (touchMq.addListener) touchMq.addListener(onChange);
+}
+window.addEventListener('resize', () => {
+  if (screens.game.classList.contains('active') && game.mode) layout(game.mode !== 'solo');
+});
+// Any real touch always switches the on-screen pad on.
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' && !touchMode) {
+    touchMode = true;
+    applyTouchMode();
+  }
+}, { passive: true });
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.phase === 'run') togglePause();
 });
@@ -892,6 +1038,9 @@ function bindUi() {
   $('btn-pause').addEventListener('click', togglePause);
   $('btn-menu').addEventListener('click', backToMenu);
 
+  bindTouchPads();
+  bindBoardGestures();
+
   $('btn-create').addEventListener('click', () =>
     onlineAction({
       t: 'create',
@@ -925,6 +1074,7 @@ function bindUi() {
 }
 
 bindUi();
+applyTouchMode();
 show('menu');
 requestAnimationFrame(frame);
 
