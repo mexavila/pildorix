@@ -253,6 +253,8 @@ kbd {
   animation: pop 0.25s ease both;
 }
 .room-panel p { margin: 0; }
+.room-config { font-weight: 700; color: var(--ink); letter-spacing: 0.02em; }
+.small-note { font-size: 12px !important; line-height: 1.4; }
 .room-panel .status { min-height: 0; }
 #btn-copy { min-width: 180px; }
 

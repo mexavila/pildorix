@@ -103,6 +103,21 @@
               <option value="3">Mejor de 5</option>
             </select>
           </label>
+          <label class="field">
+            <span>Dificultad</span>
+            <div class="range-row">
+              <input id="room-level" type="range" min="0" max="20" value="0" />
+              <output id="room-level-out">Nivel 1</output>
+            </div>
+          </label>
+          <label class="field">
+            <span>Virus iniciales</span>
+            <div class="range-row">
+              <input id="room-viruses" type="range" min="1" max="84" value="4" />
+              <output id="room-viruses-out">4</output>
+            </div>
+          </label>
+          <p class="muted small-note">Más nivel = píldoras más rápidas. El número de virus se ajusta al nivel y puedes cambiarlo a tu gusto.</p>
           <button class="btn primary" id="btn-create">Crear sala</button>
         </div>
         <div class="box">
@@ -116,6 +131,7 @@
       <div class="room-panel hidden" id="room-panel">
         <p class="muted" id="room-role">Sala creada</p>
         <div class="room-code" id="room-code-big">----</div>
+        <p class="room-config" id="room-config"></p>
         <button class="btn" id="btn-copy">📋 Copiar código</button>
         <p class="status" id="room-wait" role="status">Esperando a que se una el rival…</p>
         <button class="btn primary hidden" id="btn-ready">¡Listo! Empezar</button>

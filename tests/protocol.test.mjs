@@ -213,3 +213,62 @@ test('virus destruction event is forwarded with the sabotage count', async () =>
   host.close();
   guest.close();
 });
+
+test('room creator configures difficulty and starting viruses; both players get them', async () => {
+  const host = client();
+  const guest = client();
+  await Promise.all([host.open, guest.open]);
+
+  host.send({ t: 'create', level: 7, viruses: 30, speed: 'high', target: 2 });
+  const created = await host.next('room_created');
+  guest.send({ t: 'join', code: created.code });
+  const guestLobby = await guest.next('lobby');
+  const hostLobby = await host.next('lobby');
+  assert.equal(guestLobby.level, 7);
+  assert.equal(guestLobby.viruses, 30);
+  assert.equal(hostLobby.level, 7);
+  assert.equal(hostLobby.viruses, 30);
+
+  host.send({ t: 'ready' });
+  guest.send({ t: 'ready' });
+  const hostStart = await host.next('round_start');
+  const guestStart = await guest.next('round_start');
+  assert.equal(hostStart.level, 7);
+  assert.equal(hostStart.viruses, 30);
+  assert.equal(guestStart.level, 7);
+  assert.equal(guestStart.viruses, 30);
+  assert.equal(hostStart.seed, guestStart.seed);
+
+  host.close();
+  guest.close();
+});
+
+test('virus count is clamped by the server and omitted count falls back to the level curve', async () => {
+  const host = client();
+  const guest = client();
+  await Promise.all([host.open, guest.open]);
+
+  host.send({ t: 'create', level: 0, viruses: 500, speed: 'med', target: 1 });
+  const created = await host.next('room_created');
+  guest.send({ t: 'join', code: created.code });
+  const lobby = await guest.next('lobby');
+  assert.equal(lobby.viruses, 84);
+  host.close();
+  guest.close();
+
+  const h2 = client();
+  const g2 = client();
+  await Promise.all([h2.open, g2.open]);
+  h2.send({ t: 'create', level: 3, speed: 'med', target: 1 });
+  const room = await h2.next('room_created');
+  g2.send({ t: 'join', code: room.code });
+  const lobby2 = await g2.next('lobby');
+  assert.equal(lobby2.viruses, null, 'no explicit count: clients use the level curve');
+  h2.send({ t: 'ready' });
+  g2.send({ t: 'ready' });
+  const start = await g2.next('round_start');
+  assert.equal(start.level, 3);
+  assert.equal(start.viruses, null);
+  h2.close();
+  g2.close();
+});

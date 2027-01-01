@@ -10,6 +10,7 @@ import {
   fallInterval,
   SPEEDUP_EVERY_MS,
   virusCountForLevel,
+  clampViruses,
   colorOf,
   isVirus,
 } from './constants.js';
@@ -39,14 +40,16 @@ function chainMultiplier(chain) {
 
 export class GameSession {
   /**
-   * @param {{level?: number, speed?: string, seed?: number}} opts
+   * @param {{level?: number, speed?: string, seed?: number, viruses?: number|null}} opts
+   *   viruses: explicit starting virus count; null/undefined keeps the level curve.
    */
-  constructor({ level = 0, speed = 'med', seed = 1 } = {}) {
+  constructor({ level = 0, speed = 'med', seed = 1, viruses = null } = {}) {
     this.level = level;
     this.speed = speed;
     this.levelId = level + 1;
     this.seed = seed >>> 0;
-    this.rng = mulberry32(hashSeed(`${this.seed}:${level}:${speed}`));
+    this.viruses = clampViruses(viruses);
+    this.rng = mulberry32(hashSeed(`${this.seed}:${level}:${speed}:${this.viruses ?? 'auto'}`));
 
     this._grid = new Array(COLS * ROWS).fill(EMPTY);
 
@@ -121,8 +124,13 @@ export class GameSession {
     return this;
   }
 
+  /** Number of viruses a fresh bottle starts with (explicit count or level curve). */
+  get initialViruses() {
+    return this.viruses ?? virusCountForLevel(this.level);
+  }
+
   _placeViruses() {
-    const total = virusCountForLevel(this.level);
+    const total = this.initialViruses;
     this.virusesTotal = total;
 
     // Spread across the three colours as evenly as possible.
@@ -687,6 +695,7 @@ export class GameSession {
       score: this.score,
       lines: this.lines,
       level: this.level,
+      viruses: this.initialViruses,
       virusesLeft: countViruses(this._grid),
       virusesTotal: this.virusesTotal,
       active: this.active ? { ...this.active } : null,

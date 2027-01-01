@@ -2,7 +2,7 @@
 // keyboard input and the game loop. Rules live in engine/, drawing in render.js.
 
 import { GameSession } from './engine/GameSession.js';
-import { MAX_LEVEL, COLS, ROWS } from './engine/constants.js';
+import { MAX_LEVEL, COLS, ROWS, virusCountForLevel, clampViruses } from './engine/constants.js';
 import { countViruses, sabotageCount } from './engine/rules.js';
 import { randomSeed } from './engine/rng.js';
 import { drawBoard, drawNext, setupCanvas } from './render.js';
@@ -27,6 +27,7 @@ const KEYS = {
 };
 
 const settings = { level: 0, speed: 'med' };
+const roomConfig = { level: 0, viruses: 4 };
 
 const newOnline = () => ({
   role: null, // 'host' | 'guest'
@@ -78,8 +79,8 @@ function show(name) {
   window.scrollTo(0, 0);
 }
 
-function newSession(level, speed, seed) {
-  return new GameSession({ level, speed, seed }).start();
+function newSession(level, speed, seed, viruses = null) {
+  return new GameSession({ level, speed, seed, viruses }).start();
 }
 
 function activePlayers() {
@@ -147,11 +148,12 @@ function setStatus(text, isErr = false, code = null) {
 }
 
 // -------- lobby (room panel) --------
-function showRoomPanel({ code, role, opponent = null, waiting = true, ready = false }) {
+function showRoomPanel({ code, role, opponent = null, waiting = true, ready = false, level = null, viruses = null }) {
   $('online-forms').classList.add('hidden');
   $('room-panel').classList.remove('hidden');
   $('room-code-big').textContent = code || '----';
   $('room-role').textContent = role === 'host' ? 'Sala creada · comparte el código' : 'Te has unido a la sala';
+  $('room-config').textContent = describeConfig(level, viruses);
   $('room-wait').textContent = opponent
     ? `Rival: ${opponent}. Pulsad ambos «¡Listo!» para empezar.`
     : waiting
@@ -160,6 +162,13 @@ function showRoomPanel({ code, role, opponent = null, waiting = true, ready = fa
   $('btn-ready').classList.toggle('hidden', !opponent);
   $('btn-ready').disabled = ready;
   $('btn-ready').textContent = ready ? 'Esperando al rival…' : '¡Listo! Empezar';
+}
+
+function describeConfig(level, viruses) {
+  if (level === null || level === undefined) return '';
+  const lv = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
+  const n = clampViruses(viruses) ?? virusCountForLevel(lv);
+  return `Nivel ${lv + 1} · ${n} virus iniciales`;
 }
 
 function resetRoomPanel() {
@@ -313,7 +322,7 @@ function startOnlineRound(msg) {
   game.level = msg.level;
   game.carry = 0;
   enterGame('online');
-  P1.s = newSession(msg.level, msg.speed, msg.seed);
+  P1.s = newSession(msg.level, msg.speed, msg.seed, msg.viruses);
   P1.done = false;
   P1.held = {};
   P1.rep = {};
@@ -747,7 +756,7 @@ function onNet(msg) {
       o.role = 'host';
       o.code = msg.code;
       setStatus('');
-      showRoomPanel({ code: msg.code, role: 'host', opponent: o.opponent, waiting: true });
+      showRoomPanel({ code: msg.code, role: 'host', opponent: o.opponent, waiting: true, level: roomConfig.level, viruses: roomConfig.viruses });
       break;
     case 'lobby':
       o.role = msg.you;
@@ -755,8 +764,11 @@ function onNet(msg) {
       o.target = msg.target;
       if (msg.opponent) o.opponent = msg.opponent;
       setStatus('');
-      showRoomPanel({ code: msg.code, role: msg.you, opponent: msg.opponent || null, waiting: true });
+      showRoomPanel({ code: msg.code, role: msg.you, opponent: msg.opponent || null, waiting: true, level: msg.level, viruses: msg.viruses });
       toast(msg.opponent ? `${msg.opponent} está en la sala` : 'Sala lista');
+      break;
+    case 'config':
+      showRoomPanel({ code: o.code, role: o.role, opponent: o.opponent, waiting: true, level: msg.level, viruses: msg.viruses });
       break;
     case 'ready_state': {
       const myReady = o.role === 'guest' ? msg.guestReady : msg.hostReady;
@@ -845,6 +857,23 @@ function bindUi() {
     $('level-out').textContent = settings.level + 1;
   });
 
+  // Room creation: difficulty (level) and starting virus count, linked by default.
+  const syncRoomConfig = () => {
+    $('room-level-out').textContent = `Nivel ${roomConfig.level + 1}`;
+    $('room-viruses-out').textContent = roomConfig.viruses;
+  };
+  $('room-level').addEventListener('input', (e) => {
+    roomConfig.level = Number(e.target.value);
+    roomConfig.viruses = virusCountForLevel(roomConfig.level);
+    $('room-viruses').value = roomConfig.viruses;
+    syncRoomConfig();
+  });
+  $('room-viruses').addEventListener('input', (e) => {
+    roomConfig.viruses = Number(e.target.value);
+    $('room-viruses-out').textContent = roomConfig.viruses;
+  });
+  syncRoomConfig();
+
   document.querySelectorAll('#speed-seg button').forEach((b) =>
     b.addEventListener('click', () => {
       settings.speed = b.dataset.speed;
@@ -864,7 +893,13 @@ function bindUi() {
   $('btn-menu').addEventListener('click', backToMenu);
 
   $('btn-create').addEventListener('click', () =>
-    onlineAction({ t: 'create', level: settings.level, speed: settings.speed, target: Number($('rounds').value) })
+    onlineAction({
+      t: 'create',
+      level: roomConfig.level,
+      speed: settings.speed,
+      viruses: roomConfig.viruses,
+      target: Number($('rounds').value),
+    })
   );
   const joinRoom = () => {
     const code = $('room-code').value.trim().toUpperCase();

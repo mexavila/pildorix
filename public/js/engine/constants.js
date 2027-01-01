@@ -16,10 +16,23 @@ export const COLOR_NAMES = { [RED]: 'red', [YELLOW]: 'yellow', [BLUE]: 'blue' };
 
 export const MAX_LEVEL = 20;
 
+export const MAX_VIRUSES = 84;
+
 /** Level 0 -> 4 viruses, +4 per level, capped at 84 (level 20). */
 export function virusCountForLevel(level) {
   const l = Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)));
-  return Math.min(4 * l + 4, 84);
+  return Math.min(4 * l + 4, MAX_VIRUSES);
+}
+
+/**
+ * Clamp an explicit virus count to the playable range (1..MAX_VIRUSES).
+ * Returns null when no usable number was given (caller falls back to the level).
+ */
+export function clampViruses(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n)) return null;
+  return Math.max(1, Math.min(MAX_VIRUSES, n));
 }
 
 export function colorOf(cell) {

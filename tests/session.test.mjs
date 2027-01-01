@@ -92,6 +92,37 @@ test('session starts with the right number of viruses', () => {
   assert.equal(s.state, STATE.SPAWN);
 });
 
+test('explicit starting virus count overrides the level curve', () => {
+  const s = new GameSession({ level: 2, seed: 42, viruses: 10 }).start();
+  assert.equal(countViruses(s.grid), 10);
+  assert.equal(s.virusesTotal, 10);
+  assert.equal(s.snapshot().viruses, 10);
+  assert.equal(findMatches(s.grid).length, 0);
+});
+
+test('explicit virus count is clamped and falls back to the level when absent', () => {
+  assert.equal(new GameSession({ level: 0, seed: 1, viruses: 0 }).start().virusesTotal, 1);
+  assert.equal(new GameSession({ level: 0, seed: 1, viruses: 999 }).start().virusesTotal, 84);
+  assert.equal(new GameSession({ level: 3, seed: 1, viruses: null }).start().virusesTotal, virusCountForLevel(3));
+  assert.equal(new GameSession({ level: 3, seed: 1, viruses: 'abc' }).start().virusesTotal, virusCountForLevel(3));
+});
+
+test('same seed and explicit virus count produce identical boards', () => {
+  const a = new GameSession({ level: 1, seed: 21, viruses: 30 }).start();
+  const b = new GameSession({ level: 1, seed: 21, viruses: 30 }).start();
+  assert.deepEqual(a.grid, b.grid);
+});
+
+test('explicit virus counts never start with a completed line', () => {
+  for (const viruses of [1, 7, 25, 50, 84]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = new GameSession({ level: 5, speed: 'med', seed, viruses }).start();
+      assert.equal(countViruses(s.grid), viruses, `expected ${viruses} viruses`);
+      assert.equal(findMatches(s.grid).length, 0, `viruses ${viruses} seed ${seed} starts with a line of 4`);
+    }
+  }
+});
+
 test('session spawns a pill and lets it fall to the floor and lock', () => {
   const s = new GameSession({ level: 0, seed: 5 }).start();
   // finish spawn delay

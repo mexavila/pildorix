@@ -243,6 +243,7 @@ function roundReset(room) {
     t: 'round_start',
     seed,
     level: room.config.level,
+    viruses: room.config.viruses,
     speed: room.config.speed,
     round: room.round || 1,
     wins: { host: room.wins?.host || 0, guest: room.wins?.guest || 0 },
@@ -293,6 +294,7 @@ function handleMessage(client, msg) {
       guest: null,
       config: {
         level: clampLevel(msg.level),
+        viruses: clampViruses(msg.viruses),
         speed: ['low', 'med', 'high'].includes(msg.speed) ? msg.speed : 'med',
       },
       target: [1, 2, 3].includes(msg.target) ? msg.target : 2,
@@ -329,6 +331,7 @@ function handleMessage(client, msg) {
       code,
       target: room.target,
       level: room.config.level,
+      viruses: room.config.viruses,
       speed: room.config.speed,
     };
     send(room.host, { ...info, you: 'host', opponent: client.name });
@@ -361,8 +364,14 @@ function handleMessage(client, msg) {
     const room = client.room;
     if (!room || room.host !== client || !room.guest) return;
     room.config.level = clampLevel(msg.level);
+    room.config.viruses = clampViruses(msg.viruses);
     room.config.speed = ['low', 'med', 'high'].includes(msg.speed) ? msg.speed : 'med';
-    send(room.guest, { t: 'config', level: room.config.level, speed: room.config.speed });
+    send(room.guest, {
+      t: 'config',
+      level: room.config.level,
+      viruses: room.config.viruses,
+      speed: room.config.speed,
+    });
     return;
   }
 
@@ -440,6 +449,14 @@ function clampLevel(v) {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.min(20, n));
+}
+
+/** Explicit starting virus count; null means "use the level curve". */
+function clampViruses(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n)) return null;
+  return Math.max(1, Math.min(84, n));
 }
 
 // Heartbeat to drop dead connections.
