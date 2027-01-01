@@ -8,6 +8,7 @@ import {
   VIRUS_OFFSET,
   B_OFFSETS,
   fallInterval,
+  SPEEDUP_EVERY_MS,
   virusCountForLevel,
   colorOf,
   isVirus,
@@ -77,7 +78,10 @@ export class GameSession {
     this.finished = false;
     this.won = false;
 
-    this.fallIntervalMs = fallInterval(level, speed);
+    /** Play time accumulated in the current stage (ms). */
+    this.elapsedMs = 0;
+    this.speedSteps = 0;
+    this.fallIntervalMs = fallInterval(level, speed, 0);
   }
 
   get grid() {
@@ -102,6 +106,9 @@ export class GameSession {
     this.particles = [];
     this.floaters = [];
     this.clearCells = [];
+    this.elapsedMs = 0;
+    this.speedSteps = 0;
+    this.fallIntervalMs = fallInterval(this.level, this.speed, 0);
 
     this._placeViruses();
     this.active = null;
@@ -554,6 +561,17 @@ export class GameSession {
   update(dt) {
     this._updateVisuals(dt);
     if (this.finished) return;
+
+    // Every 2 minutes of play the pills fall one speed step faster.
+    if (dt > 0) {
+      this.elapsedMs += dt;
+      const steps = Math.floor(this.elapsedMs / SPEEDUP_EVERY_MS);
+      if (steps > this.speedSteps) {
+        this.speedSteps = steps;
+        this.fallIntervalMs = fallInterval(this.level, this.speed, this.elapsedMs);
+        this._emit('speedup', { steps });
+      }
+    }
 
     // pop-in for freshly spawned viruses, squash for locked pieces
     for (let i = 0; i < this.cellAge.length; i++) {

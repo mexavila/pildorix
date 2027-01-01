@@ -44,11 +44,24 @@ export const SPEEDS = {
 
 export const SOFT_DROP_INTERVAL = 38;
 
-/** Milliseconds per gravity row for a given level and speed. */
-export function fallInterval(level, speedKey = 'med') {
+/** Every 2 minutes of play the pills fall one speed step faster. */
+export const SPEEDUP_EVERY_MS = 120000;
+/** Each step shortens the fall interval by 15%. */
+export const SPEEDUP_FACTOR = 0.85;
+/** Safety floor so the pill never becomes unplayable fast. */
+export const MIN_FALL_INTERVAL = 60;
+
+/**
+ * Milliseconds per gravity row for a given level, speed and elapsed play time.
+ * Every SPEEDUP_EVERY_MS elapsed, the interval shrinks by SPEEDUP_FACTOR.
+ */
+export function fallInterval(level, speedKey = 'med', elapsedMs = 0) {
   const base = (SPEEDS[speedKey] || SPEEDS.med).interval;
   const l = Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)));
-  return Math.max(70, Math.round(base * Math.pow(0.93, l)));
+  const steps = Math.max(0, Math.floor(elapsedMs / SPEEDUP_EVERY_MS));
+  const byLevel = base * Math.pow(0.93, l);
+  const byTime = byLevel * Math.pow(SPEEDUP_FACTOR, steps);
+  return Math.max(MIN_FALL_INTERVAL, Math.round(byTime));
 }
 
 /** Orientation -> offset of half "b" relative to half "a". 0:R 1:D 2:L 3:U */

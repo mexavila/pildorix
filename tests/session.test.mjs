@@ -10,6 +10,7 @@ import {
   VIRUS_OFFSET,
   virusCountForLevel,
   fallInterval,
+  SPEEDUP_EVERY_MS,
   colorOf,
   isVirus,
 } from '../public/js/engine/constants.js';
@@ -269,4 +270,25 @@ test('sabotage only triggers on a combo of 2+ viruses: 2->1, 3->2, 4->3', () => 
   assert.equal(sabotageCount(3), 2);
   assert.equal(sabotageCount(4), 3);
   assert.equal(sabotageCount(7), 6);
+});
+
+test('fall interval drops one step every 2 minutes of play', () => {
+  const base = fallInterval(0, 'med', 0);
+  assert.equal(fallInterval(0, 'med', 60000), base, 'before 2 minutes nothing changes');
+  assert.ok(fallInterval(0, 'med', SPEEDUP_EVERY_MS) < base, 'at 2 minutes it is faster');
+  assert.ok(fallInterval(0, 'med', SPEEDUP_EVERY_MS * 2) < fallInterval(0, 'med', SPEEDUP_EVERY_MS));
+  assert.equal(fallInterval(5, 'high', 0), fallInterval(5, 'high', 1000), 'level formula untouched');
+});
+
+test('session speed step increases after 2 minutes of updates', () => {
+  const s = new GameSession({ level: 0, speed: 'med', seed: 12 }).start();
+  const initial = s.fallIntervalMs;
+  for (let i = 0; i < 119; i++) s.update(1000);
+  assert.equal(s.fallIntervalMs, initial, 'no speedup before 2 minutes');
+  s.update(1000);
+  assert.ok(s.elapsedMs >= SPEEDUP_EVERY_MS);
+  assert.equal(s.speedSteps, 1);
+  assert.ok(s.fallIntervalMs < initial, 'after 2 minutes the pill falls faster');
+  const ev = s.drainEvents();
+  assert.ok(ev.some((e) => e.type === 'speedup'));
 });

@@ -6,7 +6,7 @@ import { MAX_LEVEL, COLS, ROWS } from './engine/constants.js';
 import { countViruses, sabotageCount } from './engine/rules.js';
 import { randomSeed } from './engine/rng.js';
 import { drawBoard, drawNext, setupCanvas } from './render.js';
-import { Audio as SoundBox } from './audio.js';
+import { Audio as SoundBox, trackForLevel } from './audio.js';
 import { Net } from './net.js';
 
 const $ = (id) => document.getElementById(id);
@@ -280,6 +280,7 @@ function startSolo(levelIdx, keepScore) {
   P1.rep = {};
   P2.s = null;
   $('mode-title').textContent = `Un jugador · Nivel ${levelIdx + 1}`;
+  sound.setTrack(trackForLevel(levelIdx));
   countdown();
 }
 
@@ -289,6 +290,7 @@ function startLocal() {
   game.wins = { p1: 0, p2: 0 };
   enterGame('local');
   newRoundLocal();
+  sound.setTrack(trackForLevel(settings.level));
   countdown();
 }
 
@@ -317,6 +319,7 @@ function startOnlineRound(msg) {
   P1.rep = {};
   P2.s = null;
   $('mode-title').textContent = `Online · Sala ${o.code} · Ronda ${msg.round}`;
+  sound.setTrack(trackForLevel(msg.level));
   countdown();
 }
 
@@ -502,6 +505,7 @@ function backToMenu() {
   }
   game.online = newOnline();
   resetRoomPanel();
+  sound.setTrack('menu');
   show('menu');
 }
 
@@ -620,6 +624,11 @@ function processEvents(p) {
         break;
       case 'gameover':
         sound.sfx('lose');
+        break;
+      case 'speedup':
+        banner(p, '¡MÁS RÁPIDO!');
+        sound.sfx('count');
+        toast('La velocidad ha subido: las píldoras caen más rápido');
         break;
       default:
         break;
