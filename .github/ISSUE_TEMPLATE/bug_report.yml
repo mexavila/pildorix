@@ -1,0 +1,32 @@
+name: Reportar un error
+description: Reporta un problema reproducible en Pildorix.
+title: "[Error]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Gracias por ayudarnos a mejorar Pildorix. No incluyas contraseñas, tokens ni datos personales.
+  - type: textarea
+    id: summary
+    attributes:
+      label: ¿Qué ocurrió?
+      description: Describe el comportamiento observado y qué esperabas que ocurriera.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+      placeholder: 1. Abre ...\n2. Selecciona ...\n3. Pulsa ...
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador y versión
+      placeholder: Firefox 123 / Chrome 123 / Safari 17
+  - type: input
+    id: runtime
+    attributes:
+      label: Node.js y sistema operativo (si afecta al servidor)
+      placeholder: Node 20, Ubuntu 24.04

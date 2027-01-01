@@ -1,0 +1,21 @@
+# Logs and debug output
+logs/
+*.log
+npm-debug.log*
+
+# Environment variables / local secrets
+.env
+.env.*
+!.env.example
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+coverage/
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+GITHUB.md
