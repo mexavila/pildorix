@@ -80,3 +80,12 @@ export function countVirusesByColor(grid) {
   }
   return out;
 }
+
+/**
+ * Multijugador: only a combo of 2+ viruses cleared at the same time sends
+ * viruses to the rival. 2 cleared -> 1 sent, 3 -> 2, and so on.
+ */
+export function sabotageCount(virusesCleared) {
+  const n = Math.max(0, Math.floor(Number(virusesCleared) || 0));
+  return n >= 2 ? n - 1 : 0;
+}

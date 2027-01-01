@@ -91,7 +91,7 @@
         <input id="player-name" maxlength="16" placeholder="Jugador" />
       </label>
 
-      <div class="online-split">
+      <div class="online-split" id="online-forms">
         <div class="box">
           <h3>Crear sala</h3>
           <p class="muted">Obtendrás un código para compartir.</p>
@@ -107,10 +107,18 @@
         </div>
         <div class="box">
           <h3>Unirse</h3>
-          <p class="muted">Escribe el código de 4 letras.</p>
-          <input id="room-code" maxlength="4" class="code-input" placeholder="ABCD" autocomplete="off" />
+          <p class="muted">Escribe el código de 4 letras y pulsa Unirme.</p>
+          <input id="room-code" maxlength="4" class="code-input" placeholder="ABCD" autocomplete="off" aria-label="Código de sala" />
           <button class="btn" id="btn-join">Unirme</button>
         </div>
+      </div>
+
+      <div class="room-panel hidden" id="room-panel">
+        <p class="muted" id="room-role">Sala creada</p>
+        <div class="room-code" id="room-code-big">----</div>
+        <button class="btn" id="btn-copy">📋 Copiar código</button>
+        <p class="status" id="room-wait" role="status">Esperando a que se una el rival…</p>
+        <button class="btn primary hidden" id="btn-ready">¡Listo! Empezar</button>
       </div>
 
       <p id="online-status" class="status" role="status"></p>

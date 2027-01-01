@@ -13,7 +13,7 @@ import {
   colorOf,
   isVirus,
 } from '../public/js/engine/constants.js';
-import { idx, findMatches, applyGravity, countViruses } from '../public/js/engine/rules.js';
+import { idx, findMatches, applyGravity, countViruses, sabotageCount } from '../public/js/engine/rules.js';
 import { GameSession, STATE } from '../public/js/engine/GameSession.js';
 
 const V = (c) => c + VIRUS_OFFSET;
@@ -238,4 +238,35 @@ test('starting boards never contain an already-completed virus line', () => {
       );
     }
   }
+});
+
+test('spawnRandomVirus adds a virus in an empty non-spawn cell and never completes a line', () => {
+  const s = new GameSession({ level: 1, seed: 4 }).start();
+  s.update(300);
+  const before = countViruses(s.grid);
+  const placed = s.spawnRandomVirus(3);
+  assert.equal(placed, 3);
+  assert.equal(countViruses(s.grid), before + 3);
+  assert.equal(findMatches(s.grid).length, 0, 'sabotage viruses must not form a line of 4');
+  for (let x = 0; x < COLS; x++) {
+    assert.equal(s.grid[idx(x, 0)], EMPTY, 'top row stays free');
+    assert.equal(s.grid[idx(x, 1)], EMPTY, 'row 1 stays free');
+  }
+});
+
+test('spawnRandomVirus does nothing on a finished session', () => {
+  const s = new GameSession({ level: 0, seed: 6 }).start();
+  s.update(300);
+  s.grid.fill(EMPTY);
+  s.finished = true;
+  assert.equal(s.spawnRandomVirus(2), 0);
+});
+
+test('sabotage only triggers on a combo of 2+ viruses: 2->1, 3->2, 4->3', () => {
+  assert.equal(sabotageCount(0), 0);
+  assert.equal(sabotageCount(1), 0, 'one virus alone sends nothing');
+  assert.equal(sabotageCount(2), 1);
+  assert.equal(sabotageCount(3), 2);
+  assert.equal(sabotageCount(4), 3);
+  assert.equal(sabotageCount(7), 6);
 });

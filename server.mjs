@@ -237,6 +237,8 @@ function roundReset(room) {
   const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
   room.seed = seed;
   room.roundOver = false;
+  room.phase = 'playing';
+  room.ready = new Set();
   const start = {
     t: 'round_start',
     seed,
@@ -244,7 +246,7 @@ function roundReset(room) {
     speed: room.config.speed,
     round: room.round || 1,
     wins: { host: room.wins?.host || 0, guest: room.wins?.guest || 0 },
-    target: room.target || 3,
+    target: room.target || 2,
   };
   send(room.host, { ...start });
   send(room.guest, { ...start });
@@ -255,6 +257,15 @@ function startMatch(room) {
   room.round = 1;
   room.roundOver = false;
   roundReset(room);
+}
+
+/** Both players pressed "¡Listo!": start the next round or a new match. */
+function tryReady(room) {
+  if (!room.guest) return;
+  if (room.ready.size < 2) return;
+  room.ready = new Set();
+  if (room.phase === 'lobby' || room.phase === 'matchover') startMatch(room);
+  else if (room.phase === 'roundover') roundReset(room);
 }
 
 function handleMessage(client, msg) {
@@ -287,7 +298,8 @@ function handleMessage(client, msg) {
       target: [1, 2, 3].includes(msg.target) ? msg.target : 2,
       wins: { host: 0, guest: 0 },
       round: 0,
-      started: false,
+      phase: 'lobby',
+      ready: new Set(),
       roundOver: false,
     };
     client.room = room;
@@ -310,16 +322,17 @@ function handleMessage(client, msg) {
     }
     room.guest = client;
     client.room = room;
-    send(client, { t: 'room_joined', code, you: 'guest', level: room.config.level, speed: room.config.speed, target: room.target });
-    send(room.host, {
-      t: 'guest_joined',
-      opponent: client.name,
+    room.phase = 'lobby';
+    room.ready = new Set();
+    const info = {
+      t: 'lobby',
+      code,
+      target: room.target,
       level: room.config.level,
       speed: room.config.speed,
-      target: room.target,
-    });
-    room.started = true;
-    startMatch(room);
+    };
+    send(room.host, { ...info, you: 'host', opponent: client.name });
+    send(room.guest, { ...info, you: 'guest', opponent: room.host.name });
     return;
   }
 
@@ -328,32 +341,19 @@ function handleMessage(client, msg) {
     return;
   }
 
-  if (type === 'round_ready') {
-    // Host applies new settings and both clients are already ready via UI.
+  // "¡Listo!" (or rematch): both players must be ready before a round starts.
+  if (type === 'ready' || type === 'rematch') {
     const room = client.room;
-    if (!room) return;
-    // nothing else needed: rematch is handled by 'rematch'
-    return;
-  }
-
-  if (type === 'rematch') {
-    const room = client.room;
-    if (!room || !room.guest) return;
-    room.rematchVotes = room.rematchVotes || new Set();
-    room.rematchVotes.add(client);
-    const other = room.host === client ? room.guest : room.host;
-    const both = room.rematchVotes.has(room.host) && room.rematchVotes.has(room.guest);
-    if (both) {
-      room.rematchVotes.clear();
-      startMatch(room);
-    } else {
-      send(other, {
-        t: 'rematch_request',
-        from: client.id,
-        level: room.config.level,
-        speed: room.config.speed,
-      });
-    }
+    if (!room || !room.guest || room.phase === 'playing') return;
+    room.ready.add(client);
+    const state = {
+      t: 'ready_state',
+      hostReady: room.ready.has(room.host),
+      guestReady: room.ready.has(room.guest),
+    };
+    send(room.host, state);
+    send(room.guest, state);
+    tryReady(room);
     return;
   }
 
@@ -376,7 +376,7 @@ function handleMessage(client, msg) {
   // ---------- gameplay sync
   if (type === 'state' || type === 'finish' || type === 'event') {
     const room = client.room;
-    if (!room || !room.guest) return;
+    if (!room || !room.guest || room.phase !== 'playing') return;
     const other = room.host === client ? room.guest : room.host;
     if (!other) return;
     if (type === 'state') {
@@ -392,10 +392,19 @@ function handleMessage(client, msg) {
       return;
     }
     if (type === 'event') {
-      send(other, { t: 'event', kind: msg.kind, count: msg.count, chain: msg.chain });
+      const sendVirus = Math.max(0, Math.min(40, Number(msg.sendVirus) || 0));
+      send(other, {
+        t: 'event',
+        kind: msg.kind,
+        count: msg.count,
+        chain: msg.chain,
+        sendVirus,
+      });
       return;
     }
     if (type === 'finish') {
+      // Only the first finish of the round counts; late finishes (the other
+      // bottle filling at the same time) must not award a second point.
       if (room.roundOver) return;
       room.roundOver = true;
       const youWin = msg.won === true;
@@ -405,7 +414,6 @@ function handleMessage(client, msg) {
       const payload = {
         t: 'round_over',
         winner,
-        youWon: !youWin,
         wins: { host: room.wins.host, guest: room.wins.guest },
         target: room.target,
         matchOver,
@@ -414,15 +422,15 @@ function handleMessage(client, msg) {
       send(room.host, { ...payload, youWon: winner === 'host' });
       send(room.guest, { ...payload, youWon: winner === 'guest' });
       if (matchOver) {
+        room.phase = 'matchover';
+        room.ready = new Set();
         room.started = false;
         room.rematchVotes = new Set();
       } else {
         room.round += 1;
         room.roundOver = false;
-        room.roundTimer = setTimeout(() => {
-          if (!rooms.has(room.code) || !room.guest) return;
-          roundReset(room);
-        }, 2200);
+        room.phase = 'roundover';
+        room.ready = new Set();
       }
     }
   }

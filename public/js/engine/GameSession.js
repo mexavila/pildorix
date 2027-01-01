@@ -192,12 +192,11 @@ export class GameSession {
 
   /** True if placing a virus of `color` at (x, y) completes a horizontal or vertical run of 4. */
   _wouldMakeVirusLine(x, y, color) {
-    const cell = color + VIRUS_OFFSET;
     const run = (dx, dy) => {
       let n = 0;
       let cx = x + dx;
       let cy = y + dy;
-      while (this.inBounds(cx, cy) && this._grid[idx(cx, cy)] === cell) {
+      while (this.inBounds(cx, cy) && colorOf(this._grid[idx(cx, cy)]) === color) {
         n++;
         cx += dx;
         cy += dy;
@@ -205,6 +204,48 @@ export class GameSession {
       return n;
     };
     return run(-1, 0) + run(1, 0) + 1 >= 4 || run(0, -1) + run(0, 1) + 1 >= 4;
+  }
+
+  /**
+   * Sabotage: drop `count` random viruses into empty cells. Never blocks the
+   * bottle neck (top two rows) and never completes a line of 4, so the board
+   * stays stable. Returns how many were actually placed.
+   */
+  spawnRandomVirus(count = 1) {
+    if (this.finished) return 0;
+    let placed = 0;
+    for (let n = 0; n < count; n++) {
+      const active = new Set(this.activeCells().map((c) => idx(c.x, c.y)));
+      const candidates = [];
+      for (let i = 0; i < this._grid.length; i++) {
+        if (this._grid[i] !== EMPTY || active.has(i)) continue;
+        const x = i % COLS;
+        const y = (i - x) / COLS;
+        if (y < 2) continue;
+        candidates.push({ x, y });
+      }
+      if (!candidates.length) break;
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+      let done = false;
+      outer: for (const cell of candidates.slice(0, 48)) {
+        for (const color of [1, 2, 3].sort(() => Math.random() - 0.5)) {
+          if (this._wouldMakeVirusLine(cell.x, cell.y, color)) continue;
+          const i = idx(cell.x, cell.y);
+          this._grid[i] = color + VIRUS_OFFSET;
+          this.cellState[i] = 1;
+          this.cellAge[i] = 0;
+          this.virusesTotal++;
+          placed++;
+          done = true;
+          break outer;
+        }
+      }
+      if (!done) break;
+    }
+    return placed;
   }
 
   /** Last-resort fix: swap colours between viruses until no line of 4 remains. */

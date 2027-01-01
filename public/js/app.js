@@ -3,7 +3,7 @@
 
 import { GameSession } from './engine/GameSession.js';
 import { MAX_LEVEL, COLS, ROWS } from './engine/constants.js';
-import { countViruses } from './engine/rules.js';
+import { countViruses, sabotageCount } from './engine/rules.js';
 import { randomSeed } from './engine/rng.js';
 import { drawBoard, drawNext, setupCanvas } from './render.js';
 import { Audio as SoundBox } from './audio.js';
@@ -144,6 +144,62 @@ function setStatus(text, isErr = false, code = null) {
     el.append(' ', span);
   }
   el.style.color = isErr ? 'var(--red)' : '';
+}
+
+// -------- lobby (room panel) --------
+function showRoomPanel({ code, role, opponent = null, waiting = true, ready = false }) {
+  $('online-forms').classList.add('hidden');
+  $('room-panel').classList.remove('hidden');
+  $('room-code-big').textContent = code || '----';
+  $('room-role').textContent = role === 'host' ? 'Sala creada · comparte el código' : 'Te has unido a la sala';
+  $('room-wait').textContent = opponent
+    ? `Rival: ${opponent}. Pulsad ambos «¡Listo!» para empezar.`
+    : waiting
+      ? 'Esperando a que se una el rival…'
+      : '';
+  $('btn-ready').classList.toggle('hidden', !opponent);
+  $('btn-ready').disabled = ready;
+  $('btn-ready').textContent = ready ? 'Esperando al rival…' : '¡Listo! Empezar';
+}
+
+function resetRoomPanel() {
+  $('online-forms').classList.remove('hidden');
+  $('room-panel').classList.add('hidden');
+  $('btn-ready').disabled = false;
+  $('btn-ready').classList.remove('hidden');
+}
+
+function copyRoomCode() {
+  const code = $('room-code-big').textContent.trim();
+  const done = () => toast('Código copiado: ' + code);
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch {
+      toast('Copia el código: ' + code);
+    }
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(code).then(done, fallback);
+  } else {
+    fallback();
+  }
+}
+
+function sendReady() {
+  const btn = $('btn-ready');
+  if (!game.online.code || btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = 'Esperando al rival…';
+  net.send({ t: 'ready' });
 }
 
 // ------------------------------------------------------------ layout
@@ -373,12 +429,20 @@ function onFinish(p) {
 }
 
 function onRoundOver(msg) {
+  // Ignore a repeated/late round result once the round has already been closed.
+  if (game.mode !== 'online' || (game.phase !== 'run' && game.phase !== 'wait')) return;
   const o = game.online;
   o.wins = msg.wins;
   game.phase = 'over';
   updateRounds();
   const mine = o.role === 'guest' ? msg.wins.guest : msg.wins.host;
   const theirs = o.role === 'guest' ? msg.wins.host : msg.wins.guest;
+  const waitForRival = (title, text) =>
+    overlay({
+      title,
+      text,
+      buttons: [{ label: 'Salir', onClick: backToMenu }],
+    });
   if (msg.matchOver) {
     overlay({
       title: msg.youWon ? '¡Ganaste el duelo!' : 'Duelo perdido',
@@ -388,12 +452,8 @@ function onRoundOver(msg) {
           label: 'Revancha',
           primary: true,
           onClick: () => {
-            net.send({ t: 'rematch' });
-            overlay({
-              title: 'Esperando al rival…',
-              text: 'Cuando acepte, empieza la revancha.',
-              buttons: [{ label: 'Salir', onClick: backToMenu }],
-            });
+            net.send({ t: 'ready' });
+            waitForRival('Revancha propuesta', 'Cuando tu rival acepte, empieza la nueva partida.');
           },
         },
         { label: 'Salir', onClick: backToMenu },
@@ -402,7 +462,18 @@ function onRoundOver(msg) {
   } else {
     overlay({
       title: msg.youWon ? '¡Ronda para ti!' : 'Ronda perdida',
-      text: `Marcador ${mine} – ${theirs}. La siguiente ronda empieza enseguida…`,
+      text: `Marcador ${mine} – ${theirs}`,
+      buttons: [
+        {
+          label: '¡Listo! Siguiente ronda',
+          primary: true,
+          onClick: () => {
+            net.send({ t: 'ready' });
+            waitForRival('Esperando al rival…', 'La siguiente ronda empieza cuando ambos estéis listos.');
+          },
+        },
+        { label: 'Salir', onClick: backToMenu },
+      ],
     });
   }
 }
@@ -430,6 +501,7 @@ function backToMenu() {
     net.close();
   }
   game.online = newOnline();
+  resetRoomPanel();
   show('menu');
 }
 
@@ -523,8 +595,24 @@ function processEvents(p) {
         } else {
           sound.sfx(e.viruses > 0 ? 'virus' : 'clear');
         }
-        if (game.mode === 'online' && p === P1) {
-          net.send({ t: 'event', kind: 'clear', count: e.count, chain: e.chain });
+        if (e.viruses > 0) {
+          // Multijugador: solo un combo de 2+ virus a la vez envía virus al rival.
+          // 2 eliminados -> 1 enviado, 3 -> 2, etc.
+          const sendCount = sabotageCount(e.viruses);
+          if (sendCount > 0) {
+            if (game.mode === 'online' && p === P1) {
+              net.send({ t: 'event', kind: 'clear', count: e.count, chain: e.chain, sendVirus: sendCount });
+            } else if (game.mode === 'local') {
+              const other = p === P1 ? P2 : P1;
+              if (other.s && !other.done) {
+                const sent = other.s.spawnRandomVirus(sendCount);
+                if (sent > 0) {
+                  sound.sfx('virus');
+           toast(`¡${sent} virus enviado${sent > 1 ? 's' : ''} a ${other === P1 ? 'Jugador 1' : 'Jugador 2'}!`);
+                }
+              }
+            }
+          }
         }
         break;
       case 'win':
@@ -649,25 +737,48 @@ function onNet(msg) {
     case 'room_created':
       o.role = 'host';
       o.code = msg.code;
-      setStatus('Sala creada. Comparte este código: ', false, msg.code);
+      setStatus('');
+      showRoomPanel({ code: msg.code, role: 'host', opponent: o.opponent, waiting: true });
       break;
-    case 'room_joined':
-      o.role = 'guest';
+    case 'lobby':
+      o.role = msg.you;
       o.code = msg.code;
-      setStatus('Unido a la sala. Preparando la partida…');
+      o.target = msg.target;
+      if (msg.opponent) o.opponent = msg.opponent;
+      setStatus('');
+      showRoomPanel({ code: msg.code, role: msg.you, opponent: msg.opponent || null, waiting: true });
+      toast(msg.opponent ? `${msg.opponent} está en la sala` : 'Sala lista');
       break;
-    case 'guest_joined':
-      toast(`${msg.opponent} se ha unido`);
+    case 'ready_state': {
+      const myReady = o.role === 'guest' ? msg.guestReady : msg.hostReady;
+      const btn = $('btn-ready');
+      btn.disabled = myReady;
+      btn.textContent = myReady ? 'Esperando al rival…' : '¡Listo! Empezar';
+      if (myReady && !(msg.hostReady && msg.guestReady)) {
+        $('room-wait').textContent = 'Tú ya estás listo. Esperando al rival…';
+      } else if (msg.hostReady || msg.guestReady) {
+        $('room-wait').textContent = 'El rival está listo. Pulsa «¡Listo!» tú también.';
+      }
       break;
+    }
     case 'round_start':
       startOnlineRound({ ...msg, level: msg.level });
       break;
     case 'state':
       o.remote = msg;
       break;
-    case 'event':
+    case 'event': {
       if (msg.chain > 1) toast(`Rival: cadena ×${msg.chain}`);
+      const sendCount = Number(msg.sendVirus) || 0;
+      if (sendCount > 0 && P1.s && !P1.done && game.phase === 'run') {
+        const spawned = P1.s.spawnRandomVirus(sendCount);
+        if (spawned > 0) {
+          sound.sfx('virus');
+          toast(`¡Tu rival te ha enviado ${spawned} virus!`);
+        }
+      }
       break;
+    }
     case 'round_over':
       onRoundOver(msg);
       break;
@@ -675,7 +786,13 @@ function onNet(msg) {
       toast('Tu rival quiere la revancha');
       break;
     case 'opponent_left':
-      onOpponentLeft();
+      if (game.mode === 'online') onOpponentLeft();
+      else {
+        o.opponent = null;
+        o.ready = false;
+        showRoomPanel({ code: o.code, role: o.role, opponent: null, waiting: true });
+        toast('El rival ha salido de la sala');
+      }
       break;
     case 'error':
       setStatus(msg.message, true);
@@ -740,14 +857,24 @@ function bindUi() {
   $('btn-create').addEventListener('click', () =>
     onlineAction({ t: 'create', level: settings.level, speed: settings.speed, target: Number($('rounds').value) })
   );
-  $('btn-join').addEventListener('click', () => {
+  const joinRoom = () => {
     const code = $('room-code').value.trim().toUpperCase();
     if (code.length !== 4) {
       setStatus('El código tiene 4 letras.', true);
       return;
     }
+    setStatus('Conectando con la sala…');
     onlineAction({ t: 'join', code });
+  };
+  $('btn-join').addEventListener('click', joinRoom);
+  $('room-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      joinRoom();
+    }
   });
+  $('btn-copy').addEventListener('click', copyRoomCode);
+  $('btn-ready').addEventListener('click', sendReady);
   $('room-code').addEventListener('input', (e) => {
     e.target.value = e.target.value.toUpperCase();
   });
@@ -762,6 +889,9 @@ window.pildorix = {
   state: () => ({
     phase: game.phase,
     mode: game.mode,
+    viruses: P1.s ? countViruses(P1.s.grid) : null,
     session: P1.s ? { state: P1.s.state, active: P1.s.active, fallTimer: P1.s.fallTimer, interval: P1.s.fallIntervalMs, score: P1.s.score } : null,
   }),
+  /** QA: send a protocol message on the current connection. */
+  send: (msg) => net.send(msg),
 };

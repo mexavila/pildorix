@@ -240,6 +240,22 @@ kbd {
 .status { min-height: 24px; color: var(--accent-2); font-weight: 600; text-align: center; }
 .room-code { font-size: 44px; font-weight: 800; letter-spacing: 0.25em; text-align: center; color: var(--yellow); text-shadow: 0 0 24px rgba(255,209,102,0.35); }
 
+.room-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px;
+  margin: 6px 0 14px;
+  border-radius: 16px;
+  background: rgba(5, 7, 18, 0.55);
+  border: 1px solid rgba(124, 92, 255, 0.45);
+  animation: pop 0.25s ease both;
+}
+.room-panel p { margin: 0; }
+.room-panel .status { min-height: 0; }
+#btn-copy { min-width: 180px; }
+
 /* ---------- game screen ---------- */
 #screen-game { max-width: 1280px; padding-top: 16px; }
 .hud-top {
