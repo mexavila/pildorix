@@ -13,7 +13,7 @@ cd drmario
 npm start
 ```
 
-Abre <http://localhost:3000>. No hace falta `npm install`: el servidor y la aplicación usan módulos integrados de Node.js y APIs del navegador. Para desarrollo, `npm run dev` inicia el mismo servidor.
+Abre <http://localhost:3000>. No hace falta `npm install` para ejecutar el juego: el servidor usa módulos integrados de Node.js y nipplejs se sirve ya incluido en `public/vendor/` (MIT, ver `public/vendor/nipplejs.LICENSE.txt`). Para desarrollo, `npm run dev` inicia el mismo servidor. Para actualizar nipplejs: `npm install nipplejs@latest` y copia `node_modules/nipplejs/dist/index.mjs` a `public/vendor/nipplejs.mjs`.
 
 ## Modos de juego
 - **Un jugador:** supera 21 niveles. La botella empieza con 4 gérmenes en el nivel 1 y aumenta en 4 por nivel, hasta un máximo de 84. Puedes elegir el nivel inicial y la velocidad.
@@ -33,17 +33,23 @@ Abre <http://localhost:3000>. No hace falta `npm install`: el servidor y la apli
 | Volver al menú | `Esc` | `Esc` |
 
 ### Controles táctiles (móviles y tablets)
-En dispositivos táctiles aparece un mando en pantalla bajo la botella (en el duelo local hay dos mandos, uno para cada jugador):
+En dispositivos táctiles aparece un mando con **dos joysticks virtuales** bajo la botella, creados con [nipplejs](https://yoannmoi.net/nipplejs/) (en el duelo local hay dos mandos, uno para cada jugador):
 
-| Acción | Botón | Gesto sobre la botella |
+| Joystick | Empuja ← / → | Empuja ↓ |
 | --- | --- | --- |
-| Mover | `◀` / `▶` (mantén pulsado para repetir) | Desliza ← / → |
-| Bajar | `▼` | Desliza ↓ despacio |
-| Girar horario | `↻` | Toca la botella |
-| Girar antihorario | `↺` | — |
-| Caída rápida | `⏬` | Desliza ↓ rápido |
+| **Mover** (verde) | Mueve la píldora (mantén para repetir) | Bajar (soft drop) |
+| **Girar** (morado) | Gira antihorario / horario (mantén para repetir) | Caída rápida |
 
-El tablero se adapta al tamaño de la pantalla para que HUD, botella y mando quepan a la vez, tanto en vertical como en horizontal.
+También puedes usar **gestos sobre la botella**:
+
+| Acción | Gesto sobre la botella |
+| --- | --- |
+| Mover | Desliza ← / → |
+| Bajar | Desliza ↓ despacio |
+| Girar horario | Toca la botella |
+| Caída rápida | Desliza ↓ rápido |
+
+Los dos joysticks son independientes y se pueden usar a la vez (mover y girar con dos dedos). El tablero se adapta al tamaño de la pantalla para que HUD, botella y mandos quepan a la vez, tanto en vertical como en horizontal.
 
 La música y los efectos se sintetizan con Web Audio. El navegador puede requerir una interacción con la página antes de habilitar audio.
 
@@ -63,9 +69,10 @@ GitHub Actions ejecuta `npm test` con Node.js 18, 20 y 22 al hacer push o abrir 
 ├── public/
 │   ├── index.html                 # interfaz en español
 │   ├── css/style.css              # estilos adaptables
+│   ├── vendor/             # nipplejs (joysticks virtuales, MIT) incluido para servir sin npm install
 │   └── js/
 │       ├── app.js                 # interfaz, controles y bucle del juego
-│       ├── gestures.js            # reconocedor de gestos táctiles (tocar, deslizar)
+│       ├── gestures.js            # gestos táctiles sobre la botella y dirección de los joysticks
 │       ├── audio.js               # música y efectos sintetizados
 │       ├── net.js                 # cliente WebSocket
 │       ├── render.js              # dibujo en Canvas

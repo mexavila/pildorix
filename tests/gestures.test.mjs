@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGestures } from '../public/js/gestures.js';
+import { createGestures, stickDirection } from '../public/js/gestures.js';
 
 test('a short tap rotates clockwise', () => {
   const g = createGestures({ step: 30 });
@@ -81,4 +81,17 @@ test('cancel discards the gesture in progress', () => {
   g.down(100, 100, 0);
   g.cancel();
   assert.deepEqual(g.up(102, 101, 40), []);
+});
+
+test('virtual joystick maps its vector to a cardinal direction', () => {
+  assert.equal(stickDirection(0, 0), null);
+  assert.equal(stickDirection(0.2, -0.2), null, 'inside the dead zone');
+  assert.equal(stickDirection(-1, 0), 'left');
+  assert.equal(stickDirection(1, 0), 'right');
+  assert.equal(stickDirection(0, -1), 'down');
+  assert.equal(stickDirection(0, 1), 'up');
+  assert.equal(stickDirection(0.8, 0.5), 'right', 'horizontal wins when clearly sideways');
+  assert.equal(stickDirection(0.3, -0.9), 'down');
+  assert.equal(stickDirection(0.7, 0), 'right', 'threshold can be lowered');
+  assert.equal(stickDirection(0.4, 0, 0.35), 'right');
 });

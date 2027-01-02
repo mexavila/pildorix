@@ -79,8 +79,8 @@
         <p><kbd>P</kbd> pausa · <kbd>M</kbd> silenciar música · <kbd>Esc</kbd> menú</p>
       </div>
       <div class="touch-only">
-        <h3>Táctil · botones en pantalla</h3>
-        <p><span class="tchip">◀</span><span class="tchip">▶</span> mover (mantén pulsado para repetir) · <span class="tchip">▼</span> bajar · <span class="tchip">↺</span><span class="tchip">↻</span> girar · <span class="tchip">⏬</span> caer</p>
+        <h3>Táctil · mandos en pantalla</h3>
+        <p><span class="tchip">Mover</span> empuja ←/→ para mover (mantén para repetir) y ↓ para bajar · <span class="tchip">Girar</span> empuja ←/→ para girar (mantén para repetir) y ↓ para caída rápida</p>
       </div>
       <div class="touch-only">
         <h3>Táctil · gestos sobre la botella</h3>
@@ -198,23 +198,15 @@
       <span id="rounds-p2">0</span>
     </div>
 
-    <!-- mando táctil: un pad por jugador (el 2 solo se muestra en el duelo local) -->
+    <!-- mandos táctiles (nipplejs): dos joysticks por jugador; el 2 solo se muestra en el duelo local -->
     <div class="touch-deck" id="touch-deck" aria-label="Controles táctiles">
       <div class="touch-pad" id="touch-p1">
-        <button class="touch-btn" data-act="ccw" aria-label="Girar en sentido antihorario"><span class="tb-ico">↺</span><span class="tb-lbl">Girar</span></button>
-        <button class="touch-btn" data-act="down" aria-label="Bajar"><span class="tb-ico">▼</span><span class="tb-lbl">Bajar</span></button>
-        <button class="touch-btn" data-act="cw" aria-label="Girar en sentido horario"><span class="tb-ico">↻</span><span class="tb-lbl">Girar</span></button>
-        <button class="touch-btn" data-act="left" aria-label="Mover a la izquierda"><span class="tb-ico">◀</span><span class="tb-lbl">Izq</span></button>
-        <button class="touch-btn drop" data-act="drop" aria-label="Caída rápida"><span class="tb-ico">⏬</span><span class="tb-lbl">Caer</span></button>
-        <button class="touch-btn" data-act="right" aria-label="Mover a la derecha"><span class="tb-ico">▶</span><span class="tb-lbl">Der</span></button>
+        <div class="touch-stick move" id="stick-p1-move" role="application" aria-label="Jugador 1: mover y bajar"><span class="stick-lbl">Mover</span></div>
+        <div class="touch-stick rotate" id="stick-p1-rotate" role="application" aria-label="Jugador 1: girar y caída rápida"><span class="stick-lbl">Girar</span></div>
       </div>
       <div class="touch-pad hidden" id="touch-p2">
-        <button class="touch-btn" data-act="ccw" aria-label="Jugador 2: girar en sentido antihorario"><span class="tb-ico">↺</span><span class="tb-lbl">Girar</span></button>
-        <button class="touch-btn" data-act="down" aria-label="Jugador 2: bajar"><span class="tb-ico">▼</span><span class="tb-lbl">Bajar</span></button>
-        <button class="touch-btn" data-act="cw" aria-label="Jugador 2: girar en sentido horario"><span class="tb-ico">↻</span><span class="tb-lbl">Girar</span></button>
-        <button class="touch-btn" data-act="left" aria-label="Jugador 2: mover a la izquierda"><span class="tb-ico">◀</span><span class="tb-lbl">Izq</span></button>
-        <button class="touch-btn drop" data-act="drop" aria-label="Jugador 2: caída rápida"><span class="tb-ico">⏬</span><span class="tb-lbl">Caer</span></button>
-        <button class="touch-btn" data-act="right" aria-label="Jugador 2: mover a la derecha"><span class="tb-ico">▶</span><span class="tb-lbl">Der</span></button>
+        <div class="touch-stick move" id="stick-p2-move" role="application" aria-label="Jugador 2: mover y bajar"><span class="stick-lbl">Mover</span></div>
+        <div class="touch-stick rotate" id="stick-p2-rotate" role="application" aria-label="Jugador 2: girar y caída rápida"><span class="stick-lbl">Girar</span></div>
       </div>
     </div>
 

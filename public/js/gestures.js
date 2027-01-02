@@ -100,3 +100,10 @@ export function createGestures({
 
   return { down, move, up, cancel, get active() { return active; } };
 }
+
+// Map a virtual-joystick vector (nipplejs: x right, y up, magnitude 0..1)
+// to a cardinal direction, or null when the thumb is inside the dead zone.
+export function stickDirection(x, y, threshold = 0.45) {
+  if (Math.hypot(x, y) < threshold) return null;
+  return Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'right' : 'left') : y < 0 ? 'down' : 'up';
+}

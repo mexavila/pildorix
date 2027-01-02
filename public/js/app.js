@@ -8,7 +8,8 @@ import { randomSeed } from './engine/rng.js';
 import { drawBoard, drawNext, setupCanvas } from './render.js';
 import { Audio as SoundBox, trackForLevel } from './audio.js';
 import { Net } from './net.js';
-import { createGestures } from './gestures.js';
+import { createGestures, stickDirection } from './gestures.js';
+import nipplejs from '../vendor/nipplejs.mjs';
 
 const $ = (id) => document.getElementById(id);
 const sound = new SoundBox();
@@ -230,7 +231,7 @@ function cellFor(duo) {
   const innerW = window.innerWidth;
   const innerH = window.innerHeight;
   const landscape = innerW > innerH;
-  const wrapPad = 12; // .board-wrap padding * 2
+  const wrapPad = 14; // .board-wrap padding (12) + border (2) on each axis
   const gap = 8;
   const h = (el) =>
     el && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none'
@@ -276,6 +277,7 @@ function layout(duo) {
     d.ctx = setupCanvas(d.canvas, W, H);
     d.nctx = setupCanvas(d.next, 96, 96);
   }
+  repositionSticks();
 }
 
 function enterGame(mode) {
@@ -640,37 +642,76 @@ window.addEventListener('keyup', (e) => {
 });
 
 // ----------- touch controls
-// On-screen buttons: tap once for rotate/drop, hold to repeat moves (DAS/ARR).
+// Two virtual joysticks per player (nipplejs): one for movement (left/right,
+// down = soft drop) and one for rotation (left = ccw, right = cw, down = hard drop).
+const STICK_SIZE = 64;
+const STICK_THRESHOLD = 0.45; // push fraction (0..1) before a direction counts
+const STICK_COLOR = {
+  move: {
+    front: 'radial-gradient(circle at 35% 30%, #7bf5cf, #2ee6a6 55%, #0f8f6b)',
+    back: 'radial-gradient(circle, rgba(46,230,166,0.22), rgba(46,230,166,0.06) 70%)',
+  },
+  rotate: {
+    front: 'radial-gradient(circle at 35% 30%, #b9a6ff, #7c5cff 55%, #3a2f9c)',
+    back: 'radial-gradient(circle, rgba(124,92,255,0.26), rgba(124,92,255,0.07) 70%)',
+  },
+};
+const sticks = []; // { player, kind, manager, dir }
+
+// Clear the direction state of a stick. The movement stick also releases the
+// held actions so auto-repeat (DAS/ARR) stops.
+function releaseStick(p, kind, s) {
+  s.dir = null;
+  if (kind !== 'move') return;
+  for (const act of ['left', 'right', 'down']) {
+    p.held[act] = false;
+    p.rep[act] = 0;
+  }
+}
+
+function applyStickDir(p, kind, s, dir) {
+  s.dir = dir;
+  if (kind === 'move') {
+    if (dir === 'left' || dir === 'right' || dir === 'down') pressAction(p, dir);
+  } else if (kind === 'rotate') {
+    if (dir === 'left') pressAction(p, 'ccw');
+    else if (dir === 'right') pressAction(p, 'cw');
+    else if (dir === 'down') pressAction(p, 'drop');
+  }
+}
+
 function bindTouchPads() {
   document.querySelectorAll('.touch-pad').forEach((pad) => {
     const p = pad.id === 'touch-p2' ? P2 : P1;
-    pad.querySelectorAll('.touch-btn').forEach((btn) => {
-      const act = btn.dataset.act;
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        try {
-          pad.setPointerCapture(e.pointerId);
-        } catch {
-          // pointer capture is optional
-        }
-        btn.classList.add('pressed');
-        sound.unlock();
-        pressAction(p, act);
+    pad.querySelectorAll('.touch-stick').forEach((zone) => {
+      const kind = zone.classList.contains('rotate') ? 'rotate' : 'move';
+      const manager = nipplejs.create({
+        zone,
+        mode: 'static',
+        position: { left: '50%', top: '50%' },
+        size: STICK_SIZE,
+        threshold: STICK_THRESHOLD,
+        color: STICK_COLOR[kind],
+        restOpacity: 0.7,
+        fadeTime: 120,
       });
-      const release = () => {
-        btn.classList.remove('pressed');
-        if (act === 'left' || act === 'right' || act === 'down') {
-          p.held[act] = false;
-          p.rep[act] = 0;
-        }
-      };
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('lostpointercapture', release);
-      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      const s = { player: p, kind, manager, dir: null };
+      sticks.push(s);
+      manager.on('start', () => sound.unlock());
+      manager.on('move', (evt) => {
+        const v = evt.data.vector;
+        const dir = stickDirection(v.x, v.y, STICK_THRESHOLD);
+        if (dir === s.dir) return;
+        releaseStick(p, kind, s);
+        if (dir) applyStickDir(p, kind, s, dir);
+      });
+      manager.on('end', () => releaseStick(p, kind, s));
     });
   });
+}
+
+function repositionSticks() {
+  for (const s of sticks) s.manager.reposition();
 }
 
 // Swipe/tap gestures directly on the bottle.
